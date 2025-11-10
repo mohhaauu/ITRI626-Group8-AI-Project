@@ -1,0 +1,17 @@
+Dataset Summary (Binary MIAS)
+Total images: 396
+Train: 332
+Test: 64
+Train class distribution: {'abnormal': 166, 'normal': 166}
+Test class distribution: {'abnormal': 23, 'normal': 41}
+Train/Test ratio: 0.8/0.2
+Random seed: 42
+Image size: (224, 224)
+Augmentations: RandomFlip, RandomRotation, RandomZoom, RandomContrast
+Model: EfficientNetB0 pretrained on ImageNet
+Optimizer: Adam
+Phase 1 LR: 1e-3 for 10 epochs
+Phase 2 LR: 5e-6 for 15 epochs
+Batch size: 32
+Loss: Binary Crossentropy
+Metrics: Accuracy, AUC

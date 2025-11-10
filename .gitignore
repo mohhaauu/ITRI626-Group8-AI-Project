@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+
+# Data
+data/
+
+# Model checkpoints and outputs (optional)
+reports/figures/
+reports/results_binary.txt
+models/*.keras
+
+# Other junk
+*.log
+*.tmp
