@@ -30,10 +30,8 @@ pip install -r requirements.txt
 5. Run the app:
 
 ```powershell
-python app.py
+python main.py
 ```
-
-6. Open your browser at http://localhost:5000
 
 ## Notes
 
