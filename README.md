@@ -1,111 +1,165 @@
-# ITRI626-Group8-AI-Project
+# MIAS Mammography – Binary Classification (ITRI626 Group 8)
 
-# MIAS Mammogram Classifier Web App
+End‑to‑end pipeline to train, evaluate, and use a binary classifier (Normal vs Abnormal) on the MIAS mammography dataset using TensorFlow/Keras with EfficientNetB0. The project prepares the dataset, trains with two‑phase fine‑tuning, evaluates with standard metrics, and generates Grad‑CAM visualizations.
 
-This is a simple Flask-based web app to run inference with your Keras model (`best_model_binary.keras`) on mammogram images and visualize Grad-CAM overlays.
+This README documents exactly how to set up, run, and extend the codebase in an industry‑ready way.
 
-- Upload an image
-- Predict: Normal vs Abnormal
-- Display prediction confidence
-- Show Grad-CAM heatmap overlay highlighting lesion areas
+## Project Highlights
 
-## Quick start (Windows PowerShell)
+- Dataset preparation from raw MIAS files with ROI cropping and class balancing.
+- EfficientNetB0 transfer learning (ImageNet weights) with staged fine‑tuning.
+- Reproducible training/evaluation pipeline with AUC/ROC, confusion matrix, reports, and Grad‑CAMs.
+- Clean project structure with configurable paths and hyperparameters.
 
-1. Ensure you have Python 3.9–3.11 installed.
-2. Create and activate a virtual environment:
+## Repository Layout
+
+```
+AI_Project_MIAS/
+  config.py            # Paths, image size, batch size, epochs, seed
+  data_prep.py         # Prepare dataset (parse Info.txt, crop/resize, split, oversample)
+  datasets.py          # tf.data loaders with augmentation
+  models.py            # EfficientNetB0 binary head
+  train.py             # Two‑phase training (head → fine‑tune)
+  evaluate.py          # Metrics, ROC/AUC, confusion matrix, misclassified grid, reports
+  gradcam.py           # Grad‑CAM overlays for misclassified examples
+  predict.py           # Single‑image prediction CLI
+  main.py              # Menu to run pipeline or single‑image prediction
+  requirements.txt     # Python dependencies
+  reports/             # Generated reports/figures (git‑ignored figures)
+  data/                # Dataset workspace (git‑ignored)
+  models/              # Saved model artifacts (git‑ignored *.keras)
+```
+
+Important: `data/` and `models/` are intentionally git‑ignored (see `.gitignore`). You must create and populate these locally.
+
+## Prerequisites
+
+- Python 3.9 – 3.11
+- pip, virtualenv/venv
+- CPU is sufficient; GPU is optional.
+
+## Quick Start (Windows PowerShell)
+
+1) Create and activate a virtual environment
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-3. Install dependencies:
+2) Install dependencies
 
 ```powershell
 pip install -r requirements.txt
 ```
 
-4. Place your model file at the project root named `best_model_binary.keras` (already present).
+3) Download dataset and place under the expected structure
 
-5. Run the app:
+- Kaggle dataset (MIAS Mammography): https://www.kaggle.com/datasets/kmader/mias-mammography
+- Create folders and place the extracted files as follows:
+
+```
+AI_Project_MIAS/
+  data/
+    raw/
+      all-mias/
+        Info.txt                # required
+        mdbXXX.pgm              # original MIAS images (and/or jpg/png)
+        ...
+```
+
+Notes
+- The code searches for `Info.txt` in `data/raw/all-mias/` (preferred) or `data/raw/`.
+- Images can be `.pgm`, `.png`, `.jpg`, `.jpeg`, `.bmp` (case‑insensitive).
+
+4) (Optional) Use a pre‑trained project model to skip training
+
+- If you have `best_model_binary.keras` from a prior run, place it at:
+  `AI_Project_MIAS/models/best_model_binary.keras`
+- This path is git‑ignored and used by `predict.py` and menu option 2.
+
+5) Run the project
 
 ```powershell
 python main.py
 ```
 
-## Notes
+Then choose:
+- 1 → Full pipeline: prepare data → train → evaluate → Grad‑CAM → save model
+- 2 → Predict on a single image using a saved model
 
-- The app infers your model's input shape dynamically and handles grayscale images.
-- For binary outputs:
-  - If the model has a single sigmoid output neuron, its value is treated as the probability of "Abnormal".
-  - If the model has a 2-class softmax output, index 1 is assumed to be "Abnormal". If your model uses the reverse mapping, swap indices in `mias_infer.py` inside `_postprocess_probs`.
-- Grad-CAM uses the last convolutional layer automatically if you don't specify one; you can hardcode a layer name by setting `self._last_conv_name` in `ModelService`.
+## Quick Start (macOS/Linux)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+## What the Pipeline Does
+
+1) Prepare dataset (`data_prep.py`)
+- Parse MIAS `Info.txt`, match to images, crop ROI (or center), resize to `IMG_SIZE`.
+- Split into `train_bin/` and `test_bin/` with classes `abnormal/` and `normal/`.
+- Oversample the minority class in training for balance.
+
+2) Load datasets (`datasets.py`)
+- Apply on‑the‑fly augmentation: RandomFlip, RandomRotation, RandomZoom, RandomContrast.
+
+3) Train (`train.py` + `models.py`)
+- Phase 1: train classification head (base frozen).
+- Phase 2: fine‑tune deeper layers (excl. BatchNorm) at a lower LR.
+
+4) Evaluate (`evaluate.py`)
+- Save confusion matrix, ROC curve/AUC, classification report, dataset summary.
+- Create a grid of misclassified examples (grayscale).
+
+5) Explainability (`gradcam.py`)
+- Generate Grad‑CAM overlays for misclassified samples.
+
+6) Save model
+- Saved at `models/best_model_binary.keras`.
+
+## Outputs and Artifacts
+
+- `models/best_model_binary.keras` – trained model (git‑ignored)
+- `reports/results_binary.txt` – Keras metrics + Sklearn AUC
+- `reports/dataset_summary.txt` – dataset split, sizes, hyperparameters
+- `reports/figures/` – plots: `confusion_matrix_binary.png`, `roc_curve_binary.png`, `misclassified_examples.png`, `gradcam_*.png`
+
+## Single‑Image Prediction (CLI)
+
+- If a trained model exists at `models/best_model_binary.keras`:
+
+```powershell
+python predict.py path\to\image.png
+```
+
+The script prints Normal/Abnormal, and probabilities.
+
+## Configuration
+
+Adjust settings in `config.py`:
+- Paths: `DATA_DIR`, `RAW_DIR`, `TRAIN_DIR`, `TEST_DIR`, `MODEL_DIR`
+- Data/Train: `IMG_SIZE`, `BATCH_SIZE`, `TEST_RATIO`, `EPOCHS_P1`, `EPOCHS_P2`, `SEED`
+
+Changes propagate across the pipeline. Ensure the dataset is re‑prepared if you modify image size or splits.
 
 ## Troubleshooting
 
-- TensorFlow install issues on Windows: ensure you meet TF version requirements for your Python and hardware. CPU-only TF is fine; GPU is optional.
-- If you see an error about missing last conv layer, try setting a specific conv layer name manually in `mias_infer.py` (`_choose_last_conv`).
-- Upload limits default to 20MB; adjust `MAX_CONTENT_LENGTH` in `app.py` if needed.
+- Info.txt not found: Ensure it is placed at `data/raw/all-mias/Info.txt`.
+- No images matched: Confirm filenames look like `mdbXXX.*` under `data/raw/all-mias/` (subfolders allowed).
+- Out‑of‑memory on CPU: Reduce `BATCH_SIZE` in `config.py` and retry.
+- Missing model for prediction: Train via menu option 1 or place `models/best_model_binary.keras`.
+- TensorFlow install on Windows: CPU‑only is acceptable; ensure Python version is supported by the pinned TensorFlow version in `requirements.txt`.
 
-## Production
+## Notes on .gitignore
 
-For production, run via a WSGI server (e.g., `gunicorn`/`waitress`) and behind a reverse proxy. This repo now includes Docker and cloud configs for easy deploy.
+- `data/` and `models/*.keras` are intentionally git‑ignored. Keep data and large model files out of Git.
+- If you need to share a trained model, distribute the `.keras` file separately and instruct recipients to place it under `AI_Project_MIAS/models/`.
 
-### Option A: Render (NO Docker)
+## License
 
-If you do not want Docker, delete (or do not commit) `render.yaml` and optionally the `Dockerfile`. Render will then use its Python buildpack.
-
-1. Push repo to GitHub.
-2. In Render, create a Web Service → pick the repo.
-3. Set Environment: Python
-4. Build command (optional; usually just install): `pip install -r requirements.txt`
-5. Start command: `gunicorn -w 2 -b 0.0.0.0:$PORT app:app`
-6. Add env var `ABNORMAL_CLASS_INDEX` if needed.
-7. After deploy, visit `/health` to verify model load.
-
-Health check: configure to `/health` in the service settings.
-
-### Option B: Railway (Buildpack / NO Docker)
-
-Keep `Procfile` (already present). Railway auto-detects Python with `requirements.txt`.
-
-1. Create new project → Connect repository.
-2. Railway will install dependencies automatically.
-3. Ensure `Procfile` contains:
-  ```
-  web: gunicorn -w 2 -b 0.0.0.0:$PORT app:app
-  ```
-4. Add env vars under Settings → Variables (e.g., `ABNORMAL_CLASS_INDEX=0`).
-5. Deploy; open the generated domain + `/health`.
-
-### Optional (Docker) — ignore if you don't want it
-
-Docker assets are included purely for portability. You can leave them unused; buildpack-based deploys will ignore the `Dockerfile` as long as you remove `render.yaml` (Render prioritizes render.yaml for Docker).
-
-### Bare VM (Gunicorn)
-
-```bash
-pip install -r requirements.txt gunicorn
-gunicorn -w 2 -b 0.0.0.0:8000 app:app
-```
-
-Then front with Nginx if exposed publicly.
-
-### Post-deploy Validation
-
-1. GET `/health` — expect `{ "model_loaded": true, ... }`
-2. Upload a known Normal image; confirm prediction label and probabilities.
-3. Upload a known Abnormal image; verify label; if inverted set `ABNORMAL_CLASS_INDEX=1` and restart service.
-4. Confirm heatmap shows and opacity slider works.
-
-### Environment Variables
-
-| Name | Purpose | Default |
-|------|---------|---------|
-| `ABNORMAL_CLASS_INDEX` | Choose which softmax index (0 or 1) represents Abnormal when model has 2 outputs | `0` |
-
-### Recommended Gunicorn Tuning (later)
-- Increase workers if concurrent traffic grows: `gunicorn -w 4` for modest scaling.
-- Add `--timeout 120` if very large images or slow cold model load.
-- Consider `--threads 2` if mostly I/O bound.
+MIT License (see `LICENSE`).
 
